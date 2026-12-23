@@ -240,7 +240,7 @@ class OAuthClient(BaseClient):
     def request_access_token(
         self, endpoint: str, params: Mapping[str, object] | None = None, **kw: Any
     ) -> AccessToken:
-        tok = self.post(endpoint, params, **kw)
+        tok = self.post(endpoint, params)
         return {
             "access_token": tok.get("access_token"),
             "refresh_token": tok.get("refresh_token"),

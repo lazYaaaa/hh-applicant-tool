@@ -1,12 +1,10 @@
 [project]
 name = "hh-applicant-tool"
-version = "2.6.9"
+version = "2.6.10"
 description = "HH-Applicant-Tool: An automation utility for HeadHunter (hh.ru) designed to streamline the job search process by auto-applying to relevant vacancies and periodically refreshing resumes to stay at the top of recruiter searches."
 readme = "README.md"
 requires-python = ">=3.12,<4.0"
-authors = [
-  { name = "Sergey M" },
-]
+authors = [{ name = "Sergey M" }]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
