@@ -238,13 +238,14 @@ class OAuthClient(BaseClient):
         return self.resolve_url(f"/authorize?{query}")
 
     def request_access_token(
-        self, endpoint: str, params: Mapping[str, object] | None = None, **kw: Any
+        self, endpoint: str, params: Mapping[str, object] | None = None, **kwargs: Any
     ) -> AccessToken:
-        tok = self.post(endpoint, params)
+        params = {**(params or {}), **kwargs}
+        res = self.post(endpoint, params)
         return {
-            "access_token": tok.get("access_token"),
-            "refresh_token": tok.get("refresh_token"),
-            "access_expires_at": int(time.time()) + tok.pop("expires_in", 0),
+            "access_token": res.get("access_token"),
+            "refresh_token": res.get("refresh_token"),
+            "access_expires_at": int(time.time()) + res.pop("expires_in", 0),
         }
 
     def authenticate(self, code: str) -> AccessToken:
