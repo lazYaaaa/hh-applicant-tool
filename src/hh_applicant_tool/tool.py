@@ -1314,10 +1314,13 @@ class HHApplicantTool:
         for k, v in vars(args).items():
             setattr(self, k, v)
 
+    @cached_property
+    def cache_path(self) -> Path:
+        return Path(platformdirs.user_cache_dir(PACKAGE_NAME))
+
     def check_updates(self) -> None:
-        cache_dir = Path(platformdirs.user_cache_dir(PACKAGE_NAME))
-        cache_file = cache_dir / "pypi.version"
-        cache_ttl = 3600  # 1 hour
+        cache_file = self.cache_path / "pypi.version"
+        cache_ttl = 60 * 60 * 2
 
         pypi_ver = None
         use_cache = False
@@ -1338,7 +1341,7 @@ class HHApplicantTool:
                 response.raise_for_status()
                 pypi_ver = response.json()["info"]["version"]
                 logger.debug("pypi package version: %s", pypi_ver)
-                cache_dir.mkdir(parents=True, exist_ok=True)
+                self.cache_path.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(pypi_ver, encoding="utf-8")
             except Exception:
                 if cache_file.exists():
