@@ -1,0 +1,130 @@
+# Автоматизация откликов на HH через Docker Compose
+
+Для личного использования с [HH Applicant Tool автора s3rgeym](https://github.com/s3rgeym/hh-applicant-tool). Папка deploy добавляет планировщик и команды для работы с письмом. Образ собирается из штатного Dockerfile. Условия использования и описание команд приведены в [README автора](../README.md).
+
+## 1. Подготовка
+
+Нужны Git и Docker Compose V2. В Windows запустите Docker Desktop в режиме Linux containers. В Linux запустите Docker Engine. Если репозиторий уже скачан, перейдите в deploy. Для чистой установки выполните в CMD или bash
+
+```sh
+git clone --branch docker-automation https://github.com/lazYaaaa/hh-applicant-tool.git
+cd hh-applicant-tool/deploy
+mkdir settings
+mkdir captcha
+docker compose version
+docker compose build hh
+```
+
+На Linux разрешите UID 1000 контейнера запись в папку captcha командой `sudo chown 1000:1000 captcha`. На сервере вход выполняйте через интерактивный SSH. Все дальнейшие команды запускайте в deploy.
+
+## 2. Подключение аккаунта
+
+```sh
+docker compose run --rm hh authorize
+docker compose run --rm hh whoami
+docker compose run --rm hh list-resumes
+```
+
+Введите телефон или почту, затем полученный код. При запросе капчи откройте указанный PNG в captcha до ввода ответа. На удалённой машине файл можно скачать по SFTP. Проверьте владельца аккаунта и скопируйте полный ID опубликованного резюме. Если длинный ID переносится в таблице, соедините строки без пробелов.
+
+Сессии и настройки хранятся в Docker-томе profiles. Повторный вход требуется при истечении сессии или переносе на новую машину. Команда down -v удаляет том. На текущем компьютере штатные профили из прежнего проекта avtohhru доступны при использовании того же имени проекта и профиля, см. раздел 6.
+
+## 3. Письмо и расписание
+
+При первом запуске в Windows CMD
+
+```bat
+copy example.toml settings\main.toml
+notepad settings\main.toml
+notepad settings\main.txt
+```
+
+В Linux
+
+```sh
+cp example.toml settings/main.toml
+nano settings/main.toml
+nano settings/main.txt
+```
+
+В main.txt сохраните сопроводительное письмо в UTF-8. После каждого редактирования загрузите его в профиль и проверьте текст. Команды с перенаправлением ниже предназначены для CMD и bash.
+
+```sh
+docker compose run --rm -T hh save-letter < settings/main.txt
+docker compose run --rm hh config general.cover_letter
+```
+
+В main.toml настройте параметры.
+
+| Поле | Что указать |
+|---|---|
+| resume_id | Полный ID из list-resumes в кавычках |
+| search | Поисковая строка HH, например "QA Automation Java" |
+| excluded_filter | Регулярное выражение исключений по названию и описанию. Удалите строку, если фильтр не нужен. При отправке штатная утилита может добавить неподходящие вакансии в чёрный список |
+| interval_minutes | Пауза после прохода в минутах. 60 означает час, 240 — четыре часа |
+| max_responses | Максимум успешных откликов за один проход. Начните с 1 |
+
+Оба числа должны быть целыми и положительными. Планировщик обрабатывает первую страницу выдачи, пропускает тесты и использует письмо из профиля. AI и отправка дополнительных писем по email отключены. Суточного лимита и ночной паузы нет. При лимите 3 за 24 прохода возможны до 72 откликов.
+
+## 4. Проверка и запуск
+
+Предпросмотр использует dry-run. Проверьте ссылки в журнале и счётчик «Отправлено: 0». Штатная утилита может вывести финальную фразу «Отклики разосланы» и в этом режиме. Лимит успешных отправок не ограничивает число строк предпросмотра.
+
+```sh
+docker compose run --rm -T scheduler preview
+```
+
+**Следующая команда включает реальную отправку. Первый проход начинается сразу.**
+
+```sh
+docker compose up -d scheduler
+```
+
+Проверить состояние и журнал
+
+```sh
+docker compose ps -a
+docker compose logs --tail 80 -f scheduler
+```
+
+Ctrl+C завершает просмотр журнала. Проверяйте результат также в [откликах HH](https://hh.ru/applicant/negotiations).
+
+| Действие | Команда |
+|---|---|
+| Остановить | `docker compose stop scheduler` |
+| Возобновить с немедленным проходом | `docker compose start scheduler` |
+| Обновить все доступные резюме | `docker compose run --rm hh update-resumes` |
+| Выйти после остановки расписания | `docker compose run --rm hh logout` |
+
+Настройки перечитываются перед очередным проходом. Изменение интервала не прерывает уже начатую паузу. При ошибке запуска следующая попытка через час. При запросе входа или капчи остановите расписание, повторите вход вручную и проверьте preview. Для непрерывной работы Docker должен оставаться запущенным.
+
+## 5. Поднятие резюме по отдельному расписанию
+
+В Linux добавьте через crontab -e строку с фактическими путями к deploy и docker. Пример запуска каждые четыре часа
+
+```cron
+15 */4 * * * cd /home/user/hh-applicant-tool/deploy && /usr/bin/docker compose run --rm -T hh update-resumes >> raise.log 2>&1
+```
+
+В Windows создайте задачу в планировщике с программой docker.exe, аргументами `compose run --rm -T hh update-resumes`, рабочей папкой deploy и повтором каждые четыре часа. Команда касается всех доступных резюме аккаунта. Выбор resume_id ограничивает только отклики.
+
+## 6. Второй аккаунт и перенос
+
+Создайте рядом с compose.yaml файл second.env со строкой `PROFILE=second`. Создайте settings/second.toml из example.toml и settings/second.txt с письмом нового владельца. Используйте отдельное имя Docker-проекта для независимого тома и расписания.
+
+```sh
+docker compose --env-file second.env -p hh-second run --rm hh authorize
+docker compose --env-file second.env -p hh-second run --rm hh whoami
+docker compose --env-file second.env -p hh-second run --rm hh list-resumes
+docker compose --env-file second.env -p hh-second run --rm -T hh save-letter < settings/second.txt
+```
+
+Впишите полученный ID в settings/second.toml и проверьте выдачу
+
+```sh
+docker compose --env-file second.env -p hh-second run --rm -T scheduler preview
+```
+
+Для реальной отправки вторым аккаунтом выполните `docker compose --env-file second.env -p hh-second up -d scheduler`. Для его остановки используйте `docker compose --env-file second.env -p hh-second stop scheduler`.
+
+При переносе скопируйте личные файлы settings и соответствующий env-файл отдельно, соберите образ, авторизуйтесь и загрузите письмо. Для подключения прежнего локального тома используйте прежнее имя проекта с -p и укажите прежнее имя профиля в PROFILE. Остановите старое расписание перед запуском нового.

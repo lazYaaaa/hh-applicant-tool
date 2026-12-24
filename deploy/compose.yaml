@@ -1,0 +1,27 @@
+name: hh-automation
+x-tool: &tool
+  build: ..
+  image: hh-applicant-local:2.6.10
+  init: true
+  environment:
+    HH_PROFILE_ID: ${PROFILE:-main}
+    PYTHONUNBUFFERED: "1"
+  volumes:
+    - profiles:/config
+    - ./cli.py:/cli.py:ro
+    - ./schedule.py:/schedule.py:ro
+    - ./settings:/settings:ro
+    - ./captcha:/captcha
+services:
+  hh:
+    <<: *tool
+    entrypoint: ["python", "/cli.py"]
+    command: ["--help"]
+  scheduler:
+    <<: *tool
+    profiles: ["automation"]
+    restart: unless-stopped
+    entrypoint: ["python", "/schedule.py"]
+    command: ["run"]
+volumes:
+  profiles:

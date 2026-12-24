@@ -1,0 +1,5 @@
+settings/
+captcha/
+*.env
+.env
+__pycache__/
