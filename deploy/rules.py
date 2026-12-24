@@ -79,9 +79,20 @@ def check_ai():
 
 
 class ScheduledOperation(apply_vacancies.Operation):
+    def _send_negotiation(self, *args, **kwargs):
+        self.timing.reserve()
+        return super()._send_negotiation(*args, **kwargs)
+
+    def _send_vacancy_test(self, *args, **kwargs):
+        self.timing.reserve()
+        return super()._send_vacancy_test(*args, **kwargs)
+
     def _apply_vacancies(self):
+        from schedule import Timing, WindowClosed
+
         path = Path("/settings") / (self.tool.config_dir_path.name + ".toml")
         job = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+        self.timing = Timing(job)
         self.city = job.get("local_city", "")
         if not isinstance(self.city, str):
             raise ValueError("local_city должен быть строкой")
@@ -91,7 +102,10 @@ class ScheduledOperation(apply_vacancies.Operation):
             self.test_ai = Gemini(job.get("candidate_context", ""))
             self.test_choice_prompt = "Варианты ответов:\n%(reply_options)s\nВопрос: %(question)s"
             self.test_text_prompt = "Вопрос: %(question)s"
-        return super()._apply_vacancies()
+        try:
+            return super()._apply_vacancies()
+        except WindowClosed:
+            print("Окно отправки закрыто или достигнут дневной лимит.")
 
     def _get_vacancies(self, resume_id):
         for vacancy in super()._get_vacancies(resume_id):

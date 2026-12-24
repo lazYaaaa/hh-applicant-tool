@@ -7,3 +7,10 @@ max_responses = 1
 local_city = "Москва"
 answer_questions = false
 candidate_context = ""
+
+timezone = "Europe/Moscow"
+weekdays = [1, 2, 3, 4, 5]
+windows = ["09:00-13:00", "15:00-18:00"]
+delay_min_seconds = 90
+delay_max_seconds = 240
+daily_limit = 20
