@@ -62,6 +62,14 @@ def targeted(tool, command, args):
 
 
 args = sys.argv[1:]
+if args == ["check-ai"]:
+    from rules import check_ai
+    check_ai()
+    raise SystemExit(0)
+if os.getenv("HH_SCHEDULED") == "1":
+    from rules import ScheduledOperation, apply_vacancies
+    apply_vacancies.Operation = ScheduledOperation
+
 if args in (["login"], ["login", "--restart"], ["authorize"]):
     args = ["authorize"]
     if phone := os.getenv("HH_PHONE", "").strip():

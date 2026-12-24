@@ -3,3 +3,7 @@ search = "QA Automation Java"
 excluded_filter = "стаж[её]р|trainee|ученик"
 interval_minutes = 60
 max_responses = 1
+
+local_city = "Москва"
+answer_questions = false
+candidate_context = ""

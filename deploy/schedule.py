@@ -26,14 +26,15 @@ def run(preview):
         sys.executable, "/cli.py", "--profile", profile, "-v", "--no-use-ai",
         "apply-vacancies", "--resume-id=" + job["resume_id"].strip(),
         "--search=" + job["search"].strip(), "--max-responses", str(job["max_responses"]),
-        "--total-pages", "1", "--skip-tests", "--no-send-email",
+        "--total-pages", "1", "--no-send-email",
     ]
+    args.append("--no-skip-tests" if job.get("answer_questions") is True else "--skip-tests")
     if job.get("excluded_filter"):
         args.append("--excluded-filter=" + job["excluded_filter"])
     if preview:
         args.append("--dry-run")
     print(profile, job["search"], "предпросмотр" if preview else "отправка")
-    subprocess.run(args, check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(args, check=True, stdin=subprocess.DEVNULL, env=dict(os.environ, HH_SCHEDULED="1"))
     return job["interval_minutes"] * 60
 
 
